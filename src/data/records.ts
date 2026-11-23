@@ -32,7 +32,13 @@ export type SessionStatus = "planned" | "in_progress" | "completed" | "skipped";
 
 export type SessionRecord = Row & {
   enrollmentId: string;
+  /** The calendar day this workout is planned for (the natural key). */
   date: IsoDate;
+  /**
+   * The day it's actually done, when moved with "Do it today"; null = on `date`.
+   * Rows saved before this field existed don't have it, so read it via `performedDate`.
+   */
+  performedOn: IsoDate | null;
   week: number;
   phaseId: string;
   dayKey: string | null;

@@ -200,3 +200,49 @@ test("cardio can be ticked on rest days, and a workout can be skipped", async ({
     .click();
   await expect(page.getByRole("timer", { name: "Rest timer" })).toBeVisible();
 });
+
+test("a missed workout can be done today, dated today", async ({ page }) => {
+  // Tue 20 Oct: Monday's workout (week 1) was missed.
+  await page.clock.install({ time: new Date("2026-10-20T10:00:00") });
+  await startProgram(page);
+
+  await page.goto("/workout?date=2026-10-19");
+  await expect(page.getByText("Doing it today instead?")).toBeVisible();
+  await page.getByRole("button", { name: "Do it today" }).click();
+  await expect(
+    page.getByText("Moved to today from Mon 19 Oct", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Tuesday 20 October (planned Mon 19 Oct)", { exact: false }),
+  ).toBeVisible();
+
+  // Logged live: rest timer and workout clock run, as for today's workout.
+  await saveSet(page, `${LAT} set 1`, "50");
+  await expect(page.getByRole("timer", { name: "Rest timer" })).toBeVisible();
+  await expect(
+    page.getByRole("timer", { name: "Time in workout" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+
+  // Today shows it next to today's own workout.
+  await page.goto("/");
+  await expect(page.getByText("Moved from Mon 19 Oct")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Continue workout" }),
+  ).toHaveAttribute("href", "/workout?date=2026-10-19");
+
+  // The calendar marks Monday as moved, not as done in the past.
+  await page.goto("/calendar");
+  await expect(
+    page.getByRole("link", { name: "Monday 19 October, Moved" }),
+  ).toBeVisible();
+
+  // History is dated today.
+  await page.goto("/progress");
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Tue 20 Oct" }),
+  ).toContainText("50 kg");
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Mon 19 Oct" }),
+  ).toHaveCount(0);
+});

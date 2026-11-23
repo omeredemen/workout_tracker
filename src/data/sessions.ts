@@ -1,4 +1,4 @@
-import type { ScheduledDay } from "@/domain/types";
+import type { IsoDate, ScheduledDay } from "@/domain/types";
 import { newId } from "./ids";
 import type { Draft, SessionRecord, SessionStatus } from "./records";
 import type { Repository } from "./repository";
@@ -15,6 +15,7 @@ export async function updateSession(
     id: newId(),
     enrollmentId,
     date: day.date,
+    performedOn: null,
     week: day.week,
     phaseId: day.phaseId,
     dayKey: day.dayKey,
@@ -50,4 +51,18 @@ export function startNow(): Partial<Draft<SessionRecord>> {
     startedAt: new Date().toISOString(),
     finishedAt: null,
   };
+}
+
+/**
+ * "Do it today": do this workout on `date` instead of its planned day (null = back
+ * to the planned day). Only for a workout with nothing logged, so no set log has
+ * to be re-dated. Un-skips it.
+ */
+export function moveTo(date: IsoDate | null) {
+  return (session: Draft<SessionRecord>): Partial<Draft<SessionRecord>> => ({
+    performedOn: date === session.date ? null : date,
+    status: session.status === "skipped" ? "planned" : session.status,
+    startedAt: null,
+    finishedAt: null,
+  });
 }

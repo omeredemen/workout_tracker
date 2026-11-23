@@ -61,6 +61,7 @@ export const SYNC_TABLES: SyncTable[] = [
       ...common,
       c("enrollmentId", "enrollment_id"),
       c("date", "date"),
+      c("performedOn", "performed_on"),
       c("week", "week", "number"),
       c("phaseId", "phase_id"),
       c("dayKey", "day_key"),

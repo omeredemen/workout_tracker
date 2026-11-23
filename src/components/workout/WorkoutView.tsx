@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { bodyweightOn } from "@/domain/calories";
+import { isMoved, performedDate } from "@/domain/dayStatus";
 import { isRunning } from "@/domain/duration";
 import { findExercise } from "@/domain/library";
 import { adviseSet, plannedTargetReps, weightStepKg } from "@/domain/overload";
@@ -20,8 +21,13 @@ import {
 import { newId } from "@/data/ids";
 import type { Repository } from "@/data/repository";
 import { useRepository } from "@/data/RepositoryProvider";
-import { startNow, startedStatus, updateSession } from "@/data/sessions";
-import { formatLongDate } from "@/lib/format";
+import {
+  moveTo,
+  startNow,
+  startedStatus,
+  updateSession,
+} from "@/data/sessions";
+import { formatLongDate, formatShortDate } from "@/lib/format";
 import { restTimer } from "@/lib/restTimer";
 import { fromDisplay, useUnits } from "@/lib/units";
 import { CardioToggle } from "@/components/today/CardioToggle";
@@ -79,6 +85,7 @@ function ProgramWorkout({
           session,
           logs: session ? await r.listSetLogs(session.id) : [],
           swaps: await r.listSwaps(enrollment.id),
+          sessions: await r.listSessions(enrollment.id),
           metrics: await r.listBodyMetrics(),
         };
       },
@@ -99,6 +106,9 @@ function ProgramWorkout({
     [workout],
   );
 
+  // The day this workout is actually done on: its planned date unless moved.
+  const doneOn = data.data?.session ? performedDate(data.data.session) : date;
+
   // History for "last time": every earlier log of the exercises actually being done.
   const exerciseIds = [...new Set(exercises.map((e) => e.exercise.id))]
     .sort()
@@ -108,9 +118,9 @@ function ProgramWorkout({
       (r: Repository) =>
         r.listSetLogsForExercises(
           exerciseIds ? exerciseIds.split(",") : [],
-          date,
+          doneOn,
         ),
-      [exerciseIds, date],
+      [exerciseIds, doneOn],
     ),
   );
 
@@ -126,7 +136,10 @@ function ProgramWorkout({
   if (data.status === "error") return <ErrorMessage error={data.error} />;
   if (history.status === "error") return <ErrorMessage error={history.error} />;
 
-  const { session, logs, metrics } = data.data;
+  const { session, logs, metrics, sessions } = data.data;
+  const moved = isMoved(session);
+  // A past set's target comes from the day it was planned for, not the day it was done.
+  const plannedDateOf = new Map(sessions.map((s) => [s.id, s.date]));
   const phase = program.phases.find((p) => p.id === day.phaseId)!;
 
   if (!workout) {
@@ -164,7 +177,7 @@ function ProgramWorkout({
     setError(null);
     const isNew = !logFor(exercise, setIndex);
     // Live: today's workout, or another day's workout started with "Start now".
-    const live = date === today || isRunning(session, new Date());
+    const live = doneOn === today || isRunning(session, new Date());
     try {
       const s = await updateSession(
         repo,
@@ -175,7 +188,7 @@ function ProgramWorkout({
       await repo.saveSetLog({
         id: logFor(exercise, setIndex)?.id ?? newId(),
         sessionId: s.id,
-        performedOn: date,
+        performedOn: doneOn,
         plannedExerciseId: exercise.plannedExerciseId,
         exerciseId: exercise.exercise.id,
         setIndex,
@@ -224,6 +237,15 @@ function ProgramWorkout({
     }));
   }
 
+  async function move(to: string | null) {
+    setError(null);
+    try {
+      await updateSession(repo, enrollment.id, day!, moveTo(to));
+    } catch (e) {
+      setError(e instanceof Error ? e : new Error(String(e)));
+    }
+  }
+
   async function swapTo(exerciseId: string) {
     if (!swapping) return;
     await repo.saveSwap({
@@ -250,19 +272,28 @@ function ProgramWorkout({
         }
         program={program}
         logs={logs}
-        lastTime={previousPerformance(history.data, exercise.exercise.id, date)}
+        lastTime={previousPerformance(
+          history.data,
+          exercise.exercise.id,
+          doneOn,
+        )}
         advice={Array.from({ length: exercise.sets }, (_, setIndex) =>
           adviseSet(history.data, {
             exerciseId: exercise.exercise.id,
             setIndex,
-            date,
+            date: doneOn,
             targetReps: exercise.targetReps[setIndex]!,
             // Plate steps: 2.5 kg / 2 kg dumbbells, or 5 lb.
             stepKg:
               units === "lb"
                 ? fromDisplay(5, "lb")
                 : weightStepKg(exercise.exercise),
-            targetFor: (log) => plannedTargetReps(program, schedule, log),
+            targetFor: (log) =>
+              plannedTargetReps(program, schedule, {
+                ...log,
+                performedOn:
+                  plannedDateOf.get(log.sessionId) ?? log.performedOn,
+              }),
           }),
         )}
         onSave={saveSet}
@@ -283,7 +314,7 @@ function ProgramWorkout({
   return (
     <Screen
       title={workout.dayName}
-      subtitle={`${formatLongDate(date)} · Week ${day.week} · ${phase.name}`}
+      subtitle={`${formatLongDate(doneOn)}${moved ? ` (planned ${formatShortDate(date)})` : ""} · Week ${day.week} · ${phase.name}`}
       action={<BackLink />}
     >
       {error && (
@@ -296,8 +327,8 @@ function ProgramWorkout({
       )}
       <WorkoutClock
         session={session}
-        isToday={date === today}
-        bodyweightKg={bodyweightOn(metrics, date)}
+        isToday={doneOn === today}
+        bodyweightKg={bodyweightOn(metrics, doneOn)}
         onStart={() =>
           void updateSession(repo, enrollment.id, day, startNow).catch(
             (e: unknown) =>
@@ -305,10 +336,18 @@ function ProgramWorkout({
           )
         }
       />
-      {status === "skipped" && (
+      {status === "skipped" && doneOn !== today && (
         <p className="border-border text-muted rounded-2xl border p-3 text-sm">
           You skipped this workout. Logging a set un-skips it.
         </p>
+      )}
+      {status !== "completed" && loggedSets === 0 && (
+        <MoveBanner
+          plannedOn={date}
+          doneOn={doneOn}
+          today={today}
+          onMove={(to) => void move(to)}
+        />
       )}
 
       {workout.blocks.map((block) =>
@@ -420,6 +459,55 @@ function ProgramWorkout({
         onClose={() => setSwapping(null)}
       />
     </Screen>
+  );
+}
+
+/**
+ * "Do it today" for a workout planned for another day, and the way back while
+ * nothing is logged. Sets logged after moving are dated today.
+ */
+function MoveBanner({
+  plannedOn,
+  doneOn,
+  today,
+  onMove,
+}: {
+  plannedOn: string;
+  doneOn: string;
+  today: string;
+  onMove: (to: string | null) => void;
+}) {
+  if (doneOn === today && plannedOn === today) return null;
+  const movedHere = doneOn === today;
+  return (
+    <section className="border-border bg-surface flex items-center justify-between gap-3 rounded-2xl border px-4 py-3">
+      <p className="text-muted text-sm">
+        {movedHere
+          ? `Moved to today from ${formatShortDate(plannedOn)}. Sets you log are dated today.`
+          : doneOn !== plannedOn
+            ? `Moved to ${formatShortDate(doneOn)}.`
+            : plannedOn < today
+              ? `Planned for ${formatShortDate(plannedOn)}. Doing it today instead?`
+              : `Planned for ${formatShortDate(plannedOn)}. Want to do it today?`}
+      </p>
+      {movedHere ? (
+        <button
+          type="button"
+          onClick={() => onMove(null)}
+          className={`${button.ghost} shrink-0`}
+        >
+          Undo
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onMove(today)}
+          className="border-border active:bg-surface-2 h-11 shrink-0 rounded-xl border px-4 font-semibold"
+        >
+          Do it today
+        </button>
+      )}
+    </section>
   );
 }
 

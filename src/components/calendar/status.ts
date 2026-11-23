@@ -7,6 +7,7 @@ export const statusLabel: Record<DayStatus, string> = {
   skipped: "Skipped",
   planned: "Planned",
   rest: "Rest",
+  moved: "Moved",
 };
 
 /** Calendar cell / day chip colors per status. */
@@ -17,4 +18,5 @@ export const statusCell: Record<DayStatus, string> = {
   skipped: "bg-surface-2 text-muted line-through",
   planned: "bg-surface-2 text-foreground",
   rest: "text-muted",
+  moved: "border border-dashed border-border text-muted",
 };

@@ -29,6 +29,7 @@ const session = (overrides: Partial<Draft<SessionRecord>> = {}): Draft<SessionRe
   id: "session-1",
   enrollmentId: "enrollment-1",
   date: "2026-10-19",
+  performedOn: null,
   week: 1,
   phaseId: "phase_1",
   dayKey: "upper_a",

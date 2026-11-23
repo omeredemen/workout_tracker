@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback } from "react";
-import { dayStatus } from "@/domain/dayStatus";
+import { dayStatus, movedTo } from "@/domain/dayStatus";
 import { resolveWorkout } from "@/domain/resolveWorkout";
 import type { ScheduledDay } from "@/domain/types";
 import {
@@ -97,6 +97,14 @@ function TodayWithProgram({
   const status = dayStatus(day, session, today);
   const workout = resolveWorkout(program, library, data.data.swaps, day);
   const next = schedule.find((d) => d.date > today && d.dayKey !== null);
+  // Workouts from other days being done today ("Do it today").
+  const makeUps = movedTo(data.data.sessions, today).flatMap((s) => {
+    const planned = schedule.find((d) => d.date === s.date);
+    const w = planned
+      ? resolveWorkout(program, library, data.data.swaps, planned)
+      : null;
+    return w ? [{ session: s, workout: w }] : [];
+  });
   const week = schedule.filter((d) => d.week === day.week);
 
   return (
@@ -120,14 +128,20 @@ function TodayWithProgram({
                 <WorkoutDurationText session={session} prefix=" · " />
               </p>
             </div>
-            {status !== "planned" && (
-              <span
-                className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${statusCell[status]}`}
-              >
-                {statusLabel[status]}
-              </span>
-            )}
+            {status !== "planned" &&
+              (status !== "moved" || !session?.performedOn) && (
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${statusCell[status]}`}
+                >
+                  {statusLabel[status]}
+                </span>
+              )}
           </div>
+          {status === "moved" && session?.performedOn && (
+            <p className="text-muted text-sm">
+              Moved to {formatShortDate(session.performedOn)}.
+            </p>
+          )}
           <ul className="flex flex-col gap-1 text-sm">
             {workout.blocks
               .flatMap((b) =>
@@ -150,7 +164,9 @@ function TodayWithProgram({
               ? "View workout"
               : status === "in_progress"
                 ? "Continue workout"
-                : "Start workout"}
+                : status === "moved"
+                  ? "Open workout"
+                  : "Start workout"}
           </Link>
         </section>
       ) : (
@@ -164,6 +180,37 @@ function TodayWithProgram({
           )}
         </section>
       )}
+
+      {makeUps.map(({ session: s, workout: w }) => {
+        const st = s.status === "planned" ? "planned" : s.status;
+        return (
+          <section key={s.id} className={`${card} flex flex-col gap-3`}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-semibold">{w.dayName}</h2>
+                <p className="text-muted text-sm">
+                  Moved from {formatShortDate(s.date)}
+                  <WorkoutDurationText session={s} prefix=" · " />
+                </p>
+              </div>
+              {st !== "planned" && (
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${statusCell[st]}`}
+                >
+                  {statusLabel[st]}
+                </span>
+              )}
+            </div>
+            <Link href={workoutHref(s.date)} className={button.primary}>
+              {st === "completed"
+                ? "View workout"
+                : st === "in_progress"
+                  ? "Continue workout"
+                  : "Start workout"}
+            </Link>
+          </section>
+        );
+      })}
 
       <CardioToggle
         program={program}

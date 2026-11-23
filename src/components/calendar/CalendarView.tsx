@@ -13,7 +13,7 @@ import {
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { parseIsoDate, toIsoDate } from "@/domain/dates";
-import { dayStatus, type DayStatus } from "@/domain/dayStatus";
+import { dayStatus, movedTo, type DayStatus } from "@/domain/dayStatus";
 import {
   useActiveProgram,
   useRepoQuery,
@@ -27,7 +27,13 @@ import { statusCell, statusLabel } from "./status";
 import { workoutHref } from "@/lib/routes";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const LEGEND: DayStatus[] = ["completed", "in_progress", "missed", "planned"];
+const LEGEND: DayStatus[] = [
+  "completed",
+  "in_progress",
+  "missed",
+  "planned",
+  "moved",
+];
 
 export function CalendarView() {
   const active = useActiveProgram();
@@ -139,22 +145,40 @@ function ProgramCalendar({ active }: { active: ActiveProgram }) {
                   const iso = toIsoDate(date);
                   const day = dayByDate.get(iso);
                   const inMonth = isSameMonth(date, month);
-                  const status = day
-                    ? dayStatus(day, sessionByDate.get(iso), today)
-                    : null;
+                  const session = sessionByDate.get(iso);
+                  // A workout moved here from another day shows on this day.
+                  const makeUp = movedTo(sessions.data, iso)[0];
+                  const own = day ? dayStatus(day, session, today) : null;
+                  const status =
+                    makeUp &&
+                    (own === null || own === "rest" || own === "moved")
+                      ? dayStatus(
+                          { date: iso, dayKey: makeUp.dayKey },
+                          { ...makeUp, performedOn: null },
+                          today,
+                        )
+                      : own;
+                  const href = makeUp && !day?.dayKey ? makeUp.date : iso;
+                  const linked = !!makeUp || !!day?.dayKey;
                   const className = `flex aspect-square items-center justify-center rounded-xl text-sm font-medium ${
                     status ? statusCell[status] : "text-muted/50"
                   } ${inMonth ? "" : "opacity-40"} ${iso === today ? "ring-2 ring-accent" : ""}`;
-                  const label = `${format(date, "EEEE d MMMM")}${status ? `, ${statusLabel[status]}` : ""}`;
+                  const label = `${format(date, "EEEE d MMMM")}${status ? `, ${statusLabel[status]}` : ""}${makeUp ? `, workout moved here from ${format(parseIsoDate(makeUp.date), "EEEE d MMMM")}` : ""}`;
 
-                  return day?.dayKey ? (
+                  return linked ? (
                     <Link
                       key={iso}
-                      href={workoutHref(iso)}
-                      className={className}
+                      href={workoutHref(href)}
+                      className={`relative ${className}`}
                       aria-label={label}
                     >
                       {format(date, "d")}
+                      {makeUp && (
+                        <span
+                          aria-hidden
+                          className="bg-accent absolute top-1 right-1 size-1.5 rounded-full"
+                        />
+                      )}
                     </Link>
                   ) : (
                     <div key={iso} className={className} aria-label={label}>

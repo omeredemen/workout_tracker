@@ -223,7 +223,10 @@ function SetHistory({
         {shown.map((s) => {
           const change = CHANGE[s.change];
           return (
-            <li key={s.date} className="flex gap-3 py-2">
+            <li
+              key={s.sets[0]?.sessionId ?? s.date}
+              className="flex gap-3 py-2"
+            >
               <span
                 className={`w-4 shrink-0 text-center font-bold ${change.tone}`}
                 title={change.label}

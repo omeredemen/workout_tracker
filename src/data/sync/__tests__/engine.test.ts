@@ -76,6 +76,7 @@ const session = (id: string, overrides: Partial<Draft<SessionRecord>> = {}): Dra
   id,
   enrollmentId: "e1",
   date: "2026-10-19",
+  performedOn: null,
   week: 1,
   phaseId: "phase_1",
   dayKey: "upper_a",
