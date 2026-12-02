@@ -122,6 +122,35 @@ export class LocalStorageRepository implements Repository {
     );
   }
 
+  async moveSwap(id: string, fromDate: IsoDate) {
+    this.write((tables, stamp, touch) => {
+      const swap = tables.swaps.find((s) => s.id === id && !s.deletedAt);
+      if (!swap || swap.fromDate === fromDate) return;
+      const occupant = tables.swaps.find(
+        (s) =>
+          s.id !== id &&
+          s.enrollmentId === swap.enrollmentId &&
+          s.phaseId === swap.phaseId &&
+          s.dayKey === swap.dayKey &&
+          s.plannedExerciseId === swap.plannedExerciseId &&
+          s.fromDate === fromDate,
+      );
+      if (occupant) {
+        Object.assign(occupant, {
+          replacementExerciseId: swap.replacementExerciseId,
+          updatedAt: stamp,
+          deletedAt: null,
+        });
+        touch("swaps", occupant.id);
+        swap.deletedAt = stamp;
+      } else {
+        swap.fromDate = fromDate;
+      }
+      swap.updatedAt = stamp;
+      touch("swaps", id);
+    });
+  }
+
   async listSessions(enrollmentId: string) {
     return live(this.load().sessions).filter((s) => s.enrollmentId === enrollmentId);
   }

@@ -130,6 +130,8 @@ function ProgramCalendar({ active }: { active: ActiveProgram }) {
         {weeks.map((days) => {
           // The program starts on a Monday, so each row is exactly one program week.
           const programWeek = dayByDate.get(toIsoDate(days[0]!));
+          const monday = toIsoDate(days[0]!);
+          const paused = !programWeek && monday > first && monday < last;
           return (
             <div key={toIsoDate(days[0]!)} className="flex flex-col gap-1">
               {programWeek && (
@@ -139,6 +141,9 @@ function ProgramCalendar({ active }: { active: ActiveProgram }) {
                   </span>{" "}
                   · {phaseName.get(programWeek.phaseId)}
                 </p>
+              )}
+              {paused && (
+                <p className="text-muted text-xs font-semibold">Paused</p>
               )}
               <div className="grid grid-cols-7 gap-1.5">
                 {days.map((date) => {

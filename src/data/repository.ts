@@ -27,6 +27,12 @@ export interface Repository {
   listSwaps(enrollmentId: string): Promise<SwapRecord[]>;
   /** Natural key: (enrollmentId, phaseId, dayKey, plannedExerciseId, fromDate). */
   saveSwap(swap: Draft<SwapRecord>): Promise<SwapRecord>;
+  /**
+   * Moves a swap to start on another date, keeping its id. If another swap of
+   * the same slot already uses that date, it takes this one's replacement and
+   * this one is deleted.
+   */
+  moveSwap(id: string, fromDate: IsoDate): Promise<void>;
 
   listSessions(enrollmentId: string): Promise<SessionRecord[]>;
   getSession(enrollmentId: string, date: IsoDate): Promise<SessionRecord | null>;

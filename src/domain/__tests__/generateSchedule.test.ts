@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateSchedule } from "../generateSchedule";
+import { generateSchedule, pausesIn, weekOn } from "../generateSchedule";
 import { wolverine } from "./fixtures";
 
 const { program } = wolverine();
@@ -56,5 +56,58 @@ describe("generateSchedule", () => {
     expect(() => generateSchedule(program, "19/10/2026")).toThrow(
       "not a valid date",
     );
+  });
+});
+
+describe("generateSchedule with breaks", () => {
+  // Week 3 would start 2026-11-02; it resumes two weeks later instead.
+  const resumes = [{ week: 3, date: "2026-11-16" }];
+  const schedule = generateSchedule(program, START, resumes);
+
+  it("keeps the weeks before the break and moves the rest", () => {
+    expect(schedule).toHaveLength(84);
+    expect(schedule[13]).toMatchObject({ date: "2026-11-01", week: 2 });
+    expect(schedule[14]).toMatchObject({
+      date: "2026-11-16",
+      week: 3,
+      dayKey: "upper_a",
+    });
+    expect(schedule.at(-1)!.date).toBe("2027-01-24");
+  });
+
+  it("supports several breaks", () => {
+    const two = generateSchedule(program, START, [
+      ...resumes,
+      { week: 5, date: "2026-12-14" },
+    ]);
+    expect(two[28]).toMatchObject({ date: "2026-12-14", week: 5 });
+    expect(pausesIn(two)).toEqual([
+      { from: "2026-11-02", to: "2026-11-15", week: 3 },
+      { from: "2026-11-30", to: "2026-12-13", week: 5 },
+    ]);
+  });
+
+  it("rejects breaks that aren't on a Monday, go backwards or leave the program", () => {
+    expect(() =>
+      generateSchedule(program, START, [{ week: 3, date: "2026-11-17" }]),
+    ).toThrow("not a Monday");
+    expect(() =>
+      generateSchedule(program, START, [{ week: 3, date: "2026-10-26" }]),
+    ).toThrow("before 2026-11-02");
+    expect(() =>
+      generateSchedule(program, START, [{ week: 13, date: "2027-02-01" }]),
+    ).toThrow("outside the program");
+  });
+
+  it("has no pauses without breaks", () => {
+    expect(pausesIn(generateSchedule(program, START))).toEqual([]);
+  });
+
+  it("weekOn gives the latest week started, through a pause", () => {
+    expect(weekOn(schedule, "2026-10-18")).toBe(0);
+    expect(weekOn(schedule, "2026-10-27")).toBe(2);
+    expect(weekOn(schedule, "2026-11-10")).toBe(2); // paused
+    expect(weekOn(schedule, "2026-11-16")).toBe(3);
+    expect(weekOn(schedule, "2027-06-01")).toBe(12);
   });
 });

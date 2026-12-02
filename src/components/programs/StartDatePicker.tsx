@@ -14,9 +14,12 @@ const mondayOf = (date: Date) =>
 export function StartDatePicker({
   value,
   onChange,
+  week = 1,
 }: {
   value: IsoDate;
   onChange: (monday: IsoDate) => void;
+  /** The program week that starts on the chosen Monday. */
+  week?: number;
 }) {
   const today = parseIsoDate(useToday());
   const quick = [
@@ -51,7 +54,7 @@ export function StartDatePicker({
         />
       </label>
       <p className="text-sm">
-        Week 1 starts <strong>{formatLongDate(value)}</strong>
+        Week {week} starts <strong>{formatLongDate(value)}</strong>
       </p>
     </div>
   );

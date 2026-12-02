@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useCallback } from "react";
 import { dayStatus, movedTo } from "@/domain/dayStatus";
 import { resolveWorkout } from "@/domain/resolveWorkout";
+import { pausesIn } from "@/domain/generateSchedule";
 import type { ScheduledDay } from "@/domain/types";
+import type { SessionRecord } from "@/data/records";
 import {
   useActiveProgram,
   useRepoQuery,
@@ -68,6 +70,36 @@ function TodayWithProgram({
   const day = schedule.find((d) => d.date === today);
   const first = schedule[0]!;
   const last = schedule.at(-1)!;
+  // Workouts from other days being done today ("Do it today").
+  const makeUps: MakeUp[] = movedTo(data.data.sessions, today).flatMap((s) => {
+    const planned = schedule.find((d) => d.date === s.date);
+    const w = planned
+      ? resolveWorkout(program, library, data.data.swaps, planned)
+      : null;
+    return w ? [{ session: s, workout: w }] : [];
+  });
+
+  const pause = pausesIn(schedule).find(
+    (p) => p.from <= today && today <= p.to,
+  );
+  if (pause) {
+    const resume = schedule.find((d) => d.week === pause.week)!;
+    return (
+      <Screen title="Today" subtitle={formatLongDate(today)}>
+        <section className={card}>
+          <h2 className="text-lg font-semibold">On a break</h2>
+          <p className="text-muted mt-1">
+            Week {pause.week} of {program.durationWeeks} starts{" "}
+            {formatLongDate(resume.date)}.
+          </p>
+          <Link href="/calendar" className={`${button.secondary} mt-3 w-full`}>
+            Open calendar
+          </Link>
+        </section>
+        <MakeUpCards makeUps={makeUps} />
+      </Screen>
+    );
+  }
 
   if (!day) {
     const before = today < first.date;
@@ -97,14 +129,6 @@ function TodayWithProgram({
   const status = dayStatus(day, session, today);
   const workout = resolveWorkout(program, library, data.data.swaps, day);
   const next = schedule.find((d) => d.date > today && d.dayKey !== null);
-  // Workouts from other days being done today ("Do it today").
-  const makeUps = movedTo(data.data.sessions, today).flatMap((s) => {
-    const planned = schedule.find((d) => d.date === s.date);
-    const w = planned
-      ? resolveWorkout(program, library, data.data.swaps, planned)
-      : null;
-    return w ? [{ session: s, workout: w }] : [];
-  });
   const week = schedule.filter((d) => d.week === day.week);
 
   return (
@@ -181,6 +205,27 @@ function TodayWithProgram({
         </section>
       )}
 
+      <MakeUpCards makeUps={makeUps} />
+
+      <CardioToggle
+        program={program}
+        enrollmentId={enrollment.id}
+        day={day}
+        session={session}
+      />
+    </Screen>
+  );
+}
+
+type MakeUp = {
+  session: SessionRecord;
+  workout: NonNullable<ReturnType<typeof resolveWorkout>>;
+};
+
+/** Workouts from other days being done today ("Do it today"). */
+function MakeUpCards({ makeUps }: { makeUps: MakeUp[] }) {
+  return (
+    <>
       {makeUps.map(({ session: s, workout: w }) => {
         const st = s.status === "planned" ? "planned" : s.status;
         return (
@@ -211,14 +256,7 @@ function TodayWithProgram({
           </section>
         );
       })}
-
-      <CardioToggle
-        program={program}
-        enrollmentId={enrollment.id}
-        day={day}
-        session={session}
-      />
-    </Screen>
+    </>
   );
 }
 

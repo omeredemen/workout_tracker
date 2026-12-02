@@ -35,7 +35,7 @@ export const SYNC_TABLES: SyncTable[] = [
   {
     local: "enrollments",
     remote: "enrollments",
-    columns: [...common, c("programId", "program_id"), c("startDate", "start_date"), c("isActive", "is_active")],
+    columns: [...common, c("programId", "program_id"), c("startDate", "start_date"), c("isActive", "is_active"), c("resumes", "resumes")],
   },
   {
     local: "swaps",

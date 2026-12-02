@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { findExercise } from "@/domain/library";
+import { weekOn } from "@/domain/generateSchedule";
 import {
   bestSetPerSession,
   setsBySession,
@@ -80,9 +81,7 @@ function WeeklySection({
   sessions: Parameters<typeof weeklyCompletion>[1];
 }) {
   const today = useToday();
-  const current =
-    active.schedule.find((d) => d.date === today)?.week ??
-    (today < active.schedule[0]!.date ? 0 : active.program.durationWeeks);
+  const current = weekOn(active.schedule, today);
   const weeks = weeklyCompletion(active.schedule, sessions).filter(
     (w) => w.week <= Math.max(current, 1),
   );

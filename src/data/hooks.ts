@@ -66,7 +66,11 @@ export function useActiveProgram() {
       enrollment: active.enrollment,
       program,
       library: withProgramExercises(bundledLibrary, program),
-      schedule: generateSchedule(program, active.enrollment.startDate),
+      schedule: generateSchedule(
+        program,
+        active.enrollment.startDate,
+        active.enrollment.resumes ?? [],
+      ),
     };
   }, [active]);
   return result.status === "ready" ? { ...result, data: derived } : result;

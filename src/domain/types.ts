@@ -31,6 +31,12 @@ export type ScheduledDay = {
   dayKey: string | null;
 };
 
+/**
+ * A break in the program: week `week` (and everything after it) starts on the
+ * Monday `date` instead of straight after the previous week.
+ */
+export type Resume = { week: number; date: IsoDate };
+
 /** A swap of one planned slot, from `fromDate` to the end of its phase. */
 export type ExerciseSwap = {
   phaseId: string;

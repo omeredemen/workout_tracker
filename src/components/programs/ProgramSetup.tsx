@@ -14,6 +14,7 @@ import { formatLongDate, formatShortDate } from "@/lib/format";
 import { ErrorMessage, Loading, Screen } from "@/components/ui/Screen";
 import { button, card } from "@/components/ui/styles";
 import { ImportProgram } from "./ImportProgram";
+import { ResumeProgram } from "./ResumeProgram";
 import { StartDatePicker } from "./StartDatePicker";
 
 const countSessions = async (repo: Repository) => {
@@ -86,6 +87,8 @@ export function ProgramSetup() {
           </button>
         </section>
       )}
+
+      {current && !chosen && <ResumeProgram active={current} />}
 
       {candidate && (
         <section className={`${card} flex flex-col gap-4`}>

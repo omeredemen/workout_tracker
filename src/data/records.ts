@@ -1,4 +1,4 @@
-import type { ExerciseSwap, IsoDate, Program, SetLog } from "@/domain/types";
+import type { ExerciseSwap, IsoDate, Program, Resume, SetLog } from "@/domain/types";
 
 /** ISO 8601 timestamp. */
 export type Timestamp = string;
@@ -23,6 +23,11 @@ export type EnrollmentRecord = Row & {
   /** Always a Monday. */
   startDate: IsoDate;
   isActive: boolean;
+  /**
+   * Breaks in the program ("Resume from week N on …"). Absent or null = none:
+   * rows saved before this field existed don't have it.
+   */
+  resumes?: Resume[] | null;
 };
 
 export type SwapRecord = Row & ExerciseSwap & { enrollmentId: string };
